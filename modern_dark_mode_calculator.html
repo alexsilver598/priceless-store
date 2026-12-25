@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Modern Calculator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono for crisp numbers -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        surface: {
+                            950: '#09090b',
+                            900: '#111114',
+                            850: '#18181c',
+                            800: '#202026',
+                            700: '#2c2c35',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom tactile button animations and scrollbar */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            background: radial-gradient(circle at 50% 0%, #1e1e2e 0%, #09090b 65%);
+        }
+
+        .calc-btn {
+            transition: transform 0.08s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .calc-btn:active,
+        .calc-btn.is-pressed {
+            transform: scale(0.94);
+        }
+
+        /* Subtle glassmorphism for the calculator frame */
+        .calc-shell {
+            background: linear-gradient(180deg, rgba(24, 24, 28, 0.92) 0%, rgba(17, 17, 20, 0.98) 100%);
+            box-shadow:
+                0 25px 50px -12px rgba(0, 0, 0, 0.75),
+                0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+        }
+
+        /* Custom sleek scrollbar for history list */
+        .history-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .history-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .history-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 9999px;
+        }
+        .history-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        /* Slide-over transition for history drawer */
+        #history-drawer,
+        #ch-page,
+        #fb-contacts-hub,
+        #fb-chat-view {
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+        }
+
+        /* Hide scrollbars cleanly on horizontal Active Now strip */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-3 sm:p-6 text-zinc-100 font-sans antialiased">
+
+    <!-- Main Calculator Container -->
+    <main class="calc-shell relative w-full max-w-[390px] rounded-[2rem] p-4 sm:p-5 overflow-hidden">
+
+        <!-- Top Utility Bar -->
+        <header class="flex items-center justify-between mb-3 px-1">
+            <div class="flex items-center gap-2">
+                <div class="w-2.5 h-2.5 rounded-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.7)]"></div>
+                <span class="text-xs font-medium tracking-widest uppercase text-zinc-400">Calculator</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <!-- Special 'ch' Button -->
+                <button
+                    id="btn-ch-open"
+                    type="button"
+                    aria-label="Open contacts page"
+                    class="flex items-center justify-center px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide text-indigo-300 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/20 transition-colors cursor-pointer"
+                >
+                    ch
+                </button>
+
+                <!-- History Toggle Button -->
+                <button
+                    id="btn-history-toggle"
+                    type="button"
+                    aria-label="Toggle calculation history"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-zinc-300 bg-surface-800/80 hover:bg-surface-700 border border-white/5 transition-colors cursor-pointer"
+                >
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M12 7v5l4 2"/>
+                    </svg>
+                    <span>History</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Display Area -->
+        <section class="relative bg-surface-950/70 rounded-2xl border border-white/[0.04] px-4 py-5 mb-4 min-h-[132px] flex flex-col justify-end overflow-hidden">
+            <!-- Live Expression Preview -->
+            <div
+                id="expression-display"
+                class="text-right font-mono text-sm sm:text-base text-zinc-400 min-h-[24px] break-all transition-all"
+                aria-live="polite"
+            ></div>
+
+            <!-- Main Result / Active Input -->
+            <div
+                id="main-display"
+                class="text-right font-mono font-semibold text-4xl sm:text-5xl text-white tracking-tight leading-tight overflow-x-auto whitespace-nowrap py-1"
+                aria-live="assertive"
+            >0</div>
+
+            <!-- Subtle Live Answer Hint while typing -->
+            <div
+                id="preview-display"
+                class="text-right font-mono text-xs text-indigo-400/90 min-h-[16px] mt-0.5"
+            ></div>
+        </section>
+
+        <!-- Keypad Grid -->
+        <section class="grid grid-cols-4 gap-2.5 sm:gap-3" aria-label="Calculator keypad">
+            <!-- Row 1: Clear, Sign Toggle, Percent, Divide -->
+            <button data-action="clear" data-key="Escape" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-700/80 hover:bg-surface-700 text-rose-400 font-semibold text-lg border border-white/[0.04] shadow-sm cursor-pointer">
+                AC
+            </button>
+            <button data-action="sign" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-700/80 hover:bg-surface-700 text-zinc-200 font-medium text-lg border border-white/[0.04] shadow-sm cursor-pointer">
+                +/−
+            </button>
+            <button data-action="percent" data-key="%" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-700/80 hover:bg-surface-700 text-zinc-200 font-medium text-lg border border-white/[0.04] shadow-sm cursor-pointer">
+                %
+            </button>
+            <button data-operator="/" data-key="/" class="calc-btn op-btn h-16 sm:h-[68px] rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-semibold text-2xl border border-indigo-400/20 shadow-sm cursor-pointer">
+                ÷
+            </button>
+
+            <!-- Row 2: 7, 8, 9, Multiply -->
+            <button data-digit="7" data-key="7" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                7
+            </button>
+            <button data-digit="8" data-key="8" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                8
+            </button>
+            <button data-digit="9" data-key="9" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                9
+            </button>
+            <button data-operator="*" data-key="*" class="calc-btn op-btn h-16 sm:h-[68px] rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-semibold text-2xl border border-indigo-400/20 shadow-sm cursor-pointer">
+                ×
+            </button>
+
+            <!-- Row 3: 4, 5, 6, Subtract -->
+            <button data-digit="4" data-key="4" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                4
+            </button>
+            <button data-digit="5" data-key="5" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                5
+            </button>
+            <button data-digit="6" data-key="6" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                6
+            </button>
+            <button data-operator="-" data-key="-" class="calc-btn op-btn h-16 sm:h-[68px] rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-semibold text-2xl border border-indigo-400/20 shadow-sm cursor-pointer">
+                −
+            </button>
+
+            <!-- Row 4: 1, 2, 3, Add -->
+            <button data-digit="1" data-key="1" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                1
+            </button>
+            <button data-digit="2" data-key="2" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                2
+            </button>
+            <button data-digit="3" data-key="3" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                3
+            </button>
+            <button data-operator="+" data-key="+" class="calc-btn op-btn h-16 sm:h-[68px] rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-semibold text-2xl border border-indigo-400/20 shadow-sm cursor-pointer">
+                +
+            </button>
+
+            <!-- Row 5: Backspace, 0, Decimal, Equals -->
+            <button data-action="backspace" data-key="Backspace" aria-label="Backspace" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-300 flex items-center justify-center border border-white/[0.04] shadow-sm cursor-pointer">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
+                    <line x1="18" y1="9" x2="12" y2="15"/>
+                    <line x1="12" y1="9" x2="18" y2="15"/>
+                </svg>
+            </button>
+            <button data-digit="0" data-key="0" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-medium text-xl border border-white/[0.04] shadow-sm cursor-pointer">
+                0
+            </button>
+            <button data-action="decimal" data-key="." class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-surface-850 hover:bg-surface-800 text-zinc-100 font-semibold text-2xl border border-white/[0.04] shadow-sm cursor-pointer">
+                .
+            </button>
+            <button data-action="equals" data-key="Enter" class="calc-btn h-16 sm:h-[68px] rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-2xl shadow-lg shadow-indigo-500/25 border border-indigo-400/40 cursor-pointer">
+                =
+            </button>
+        </section>
+
+        <!-- Footer hint for desktop keyboard users -->
+        <p class="text-center text-[11px] text-zinc-500 mt-3.5 hidden sm:block">
+            Supports keyboard input · <span class="text-zinc-400">Esc</span> to clear · <span class="text-zinc-400">Enter</span> to calculate
+        </p>
+
+        <!-- Slide-over History Drawer -->
+        <aside
+            id="history-drawer"
+            aria-hidden="true"
+            class="absolute inset-0 bg-surface-900/98 backdrop-blur-xl rounded-[2rem] p-5 flex flex-col translate-y-full opacity-0 pointer-events-none z-20"
+        >
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/[0.08]">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M12 7v5l4 2"/>
+                    </svg>
+                    <h2 class="text-sm font-semibold text-zinc-100">Calculation History</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        id="btn-clear-history"
+                        type="button"
+                        class="text-xs font-medium text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    >
+                        Clear
+                    </button>
+                    <button
+                        id="btn-close-history"
+                        type="button"
+                        aria-label="Close history"
+                        class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-surface-800 transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollable History Items -->
+            <div id="history-list" class="history-scroll flex-1 overflow-y-auto space-y-2 pr-1">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </aside>
+
+        <!-- Dedicated 'ch' Contacts & Chat Page -->
+        <section
+            id="ch-page"
+            aria-hidden="true"
+            class="absolute inset-0 bg-surface-900/98 backdrop-blur-xl rounded-[2rem] p-5 flex flex-col translate-x-full opacity-0 pointer-events-none z-30"
+        >
+            <!-- Top Navigation Bar -->
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/[0.08]">
+                <button
+                    id="btn-ch-back"
+                    type="button"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-zinc-200 bg-surface-800 hover:bg-surface-700 border border-white/5 transition-colors cursor-pointer"
+                >
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 12H5"/>
+                        <path d="m12 19-7-7 7-7"/>
+                    </svg>
+                    <span>Back</span>
+                </button>
+                <span class="text-xs font-medium tracking-widest uppercase text-zinc-400">ch</span>
+                <div class="w-12"></div>
+            </div>
+
+            <!-- Centered Launch Card with Prominent 'Contact' Button -->
+            <div class="flex-1 flex flex-col items-center justify-center text-center px-2">
+                <div class="w-16 h-16 rounded-2xl bg-[#1877F2]/20 border border-[#1877F2]/40 flex items-center justify-center mb-4 text-[#4599FF] shadow-lg shadow-[#1877F2]/20">
+                    <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                </div>
+                <h2 class="text-lg font-semibold text-white mb-1.5">Contacts &amp; Messenger</h2>
+                <p class="text-xs text-zinc-400 mb-6 max-w-[260px] leading-relaxed">
+                    Open your Facebook-style Contacts Hub to connect phone contacts, view who's active, and chat directly.
+                </p>
+
+                <button
+                    id="btn-open-fb-hub"
+                    type="button"
+                    class="calc-btn w-full max-w-[260px] py-3.5 px-5 rounded-2xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold text-sm shadow-lg shadow-[#1877F2]/30 border border-[#4599FF]/40 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                    <span>Contact</span>
+                </button>
+
+                <p id="ch-connected-count" class="mt-4 text-[11px] text-zinc-500">
+                    Tap Contact to open Messenger Hub
+                </p>
+            </div>
+        </section>
+
+        <!-- Facebook / Messenger-Style Contacts Hub -->
+        <section
+            id="fb-contacts-hub"
+            aria-hidden="true"
+            class="absolute inset-0 bg-[#0b0e14] rounded-[2rem] flex flex-col translate-x-full opacity-0 pointer-events-none z-40 overflow-hidden"
+        >
+            <!-- Top Bar -->
+            <div class="flex items-center justify-between px-4 pt-4 pb-2.5 border-b border-white/[0.07]">
+                <div class="flex items-center gap-2.5">
+                    <button
+                        id="btn-fb-hub-back"
+                        type="button"
+                        aria-label="Back to ch page"
+                        class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 12H5"/>
+                            <path d="m12 19-7-7 7-7"/>
+                        </svg>
+                    </button>
+                    <h2 class="text-lg font-bold text-white tracking-tight">Contacts</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        id="btn-fb-search-toggle"
+                        type="button"
+                        aria-label="Search contacts"
+                        class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"/>
+                            <path d="m21 21-4.3-4.3"/>
+                        </svg>
+                    </button>
+                    <button
+                        id="btn-fb-add-contact"
+                        type="button"
+                        aria-label="Add or connect contacts"
+                        class="w-8 h-8 rounded-full bg-[#1877F2] hover:bg-[#166FE5] text-white flex items-center justify-center shadow-md shadow-[#1877F2]/30 transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 5v14"/>
+                            <path d="M5 12h14"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Collapsible Search Bar -->
+            <div id="fb-search-wrap" class="px-4 py-2 hidden border-b border-white/[0.05]">
+                <input
+                    id="fb-search-input"
+                    type="search"
+                    placeholder="Search contacts..."
+                    class="w-full px-3.5 py-2 rounded-full bg-white/[0.07] text-xs text-white placeholder-zinc-400 border border-white/[0.08] focus:border-[#1877F2] focus:outline-none"
+                />
+            </div>
+
+            <!-- Scrollable Hub Body -->
+            <div class="flex-1 overflow-y-auto history-scroll pb-4">
+                <!-- Active Now Horizontal Strip -->
+                <div class="px-4 pt-3 pb-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Active Now</span>
+                        <span id="fb-demo-badge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-[#1877F2]/15 text-[#66AAFF] border border-[#1877F2]/30">Sample Contacts</span>
+                    </div>
+                    <div id="fb-active-strip" class="flex items-start gap-3 overflow-x-auto no-scrollbar pb-1">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Connect Phone Contacts Banner Button -->
+                <div class="px-4 py-2">
+                    <button
+                        id="btn-fb-connect-banner"
+                        type="button"
+                        class="w-full py-2.5 px-3.5 rounded-xl bg-[#1877F2]/15 hover:bg-[#1877F2]/25 border border-[#1877F2]/35 text-[#66AAFF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M19 8v6"/>
+                            <path d="M22 11h-6"/>
+                        </svg>
+                        <span>Add / Connect Phone Contacts</span>
+                    </button>
+                </div>
+
+                <!-- Vertical Messenger-Style Contacts List -->
+                <div id="fb-contacts-list" class="px-2 space-y-0.5 mt-1">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Facebook Messenger-Style In-App Chat View -->
+        <section
+            id="fb-chat-view"
+            aria-hidden="true"
+            class="absolute inset-0 bg-[#0b0e14] rounded-[2rem] flex flex-col translate-x-full opacity-0 pointer-events-none z-50 overflow-hidden"
+        >
+            <!-- Chat Header -->
+            <div class="flex items-center justify-between px-3.5 py-3 border-b border-white/[0.08] bg-[#11151f]">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button
+                        id="btn-fb-chat-back"
+                        type="button"
+                        aria-label="Back to contacts"
+                        class="w-8 h-8 rounded-full hover:bg-white/[0.08] text-[#4599FF] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 12H5"/>
+                            <path d="m12 19-7-7 7-7"/>
+                        </svg>
+                    </button>
+                    <div class="relative shrink-0">
+                        <div id="fb-chat-avatar" class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white">A</div>
+                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#11151f]"></span>
+                    </div>
+                    <div class="min-w-0">
+                        <p id="fb-chat-name" class="text-sm font-semibold text-white truncate">Contact</p>
+                        <p class="text-[10px] text-emerald-400">Active now</p>
+                    </div>
+                </div>
+
+                <!-- Quick WhatsApp / SMS Icon Buttons -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a
+                        id="fb-chat-wa"
+                        href="#"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open in WhatsApp"
+                        class="w-8 h-8 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 flex items-center justify-center transition-colors"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                        </svg>
+                    </a>
+                    <a
+                        id="fb-chat-sms"
+                        href="#"
+                        title="Send SMS"
+                        class="w-8 h-8 rounded-full bg-[#1877F2]/15 hover:bg-[#1877F2]/25 text-[#4599FF] flex items-center justify-center transition-colors"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Scrollable Chat Messages -->
+            <div id="fb-chat-messages" class="flex-1 overflow-y-auto history-scroll px-3.5 py-3 space-y-2.5">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Rounded Message Composer Bar -->
+            <form id="fb-chat-form" class="flex items-center gap-2 px-3 py-2.5 border-t border-white/[0.08] bg-[#11151f]">
+                <input
+                    id="fb-chat-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Aa"
+                    class="flex-1 px-4 py-2 rounded-full bg-white/[0.08] text-xs sm:text-sm text-white placeholder-zinc-400 border border-white/[0.06] focus:border-[#1877F2] focus:outline-none"
+                />
+                <button
+                    id="fb-chat-action-btn"
+                    type="submit"
+                    aria-label="Send message or Like"
+                    class="w-9 h-9 rounded-full bg-[#1877F2] hover:bg-[#166FE5] text-white flex items-center justify-center shrink-0 transition-transform active:scale-90 cursor-pointer"
+                >
+                    <span id="fb-chat-like-icon" class="text-base leading-none">👍</span>
+                    <svg id="fb-chat-send-icon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </form>
+        </section>
+
+        <!-- Explicit Permission Modal for Connecting Phone Contacts -->
+        <div
+            id="fb-permission-modal"
+            aria-hidden="true"
+            class="absolute inset-0 bg-black/75 backdrop-blur-sm rounded-[2rem] flex items-center justify-center p-4 hidden z-[60]"
+        >
+            <div class="w-full max-w-[330px] bg-[#161b26] border border-white/10 rounded-2xl p-4 shadow-2xl space-y-3.5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-[#1877F2]/20 text-[#4599FF] flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Connect Your Contacts</h3>
+                        <p class="text-[11px] text-zinc-400">Allow access to import phone contacts</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button
+                        id="btn-perm-deny"
+                        type="button"
+                        class="py-2 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-zinc-300 text-xs font-semibold cursor-pointer"
+                    >
+                        Not Now
+                    </button>
+                    <button
+                        id="btn-perm-allow"
+                        type="button"
+                        class="py-2 px-3 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white text-xs font-semibold cursor-pointer"
+                    >
+                        Allow Access
+                    </button>
+                </div>
+
+                <div id="fb-perm-status" class="hidden text-[11px] rounded-lg px-2.5 py-2 border"></div>
+
+                <!-- Manual Contact Form Fallback -->
+                <div class="pt-2.5 border-t border-white/[0.08] space-y-2">
+                    <p class="text-[11px] font-medium text-zinc-300">Or add a contact manually:</p>
+                    <input
+                        id="manual-name-input"
+                        type="text"
+                        placeholder="Name (e.g. Chidi)"
+                        class="w-full px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.08] focus:border-[#1877F2] focus:outline-none text-xs text-white placeholder-zinc-500"
+                    />
+                    <input
+                        id="manual-phone-input"
+                        type="tel"
+                        inputmode="tel"
+                        placeholder="Phone (e.g. +2348012345678)"
+                        class="w-full px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.08] focus:border-[#1877F2] focus:outline-none text-xs font-mono text-white placeholder-zinc-500"
+                    />
+                    <button
+                        id="btn-manual-add-save"
+                        type="button"
+                        class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        Add to Contacts
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // DOM Elements
+            const mainDisplay = document.getElementById('main-display');
+            const expressionDisplay = document.getElementById('expression-display');
+            const previewDisplay = document.getElementById('preview-display');
+            const historyDrawer = document.getElementById('history-drawer');
+            const historyList = document.getElementById('history-list');
+            const btnHistoryToggle = document.getElementById('btn-history-toggle');
+            const btnCloseHistory = document.getElementById('btn-close-history');
+            const btnClearHistory = document.getElementById('btn-clear-history');
+
+            // 'ch' Page DOM Elements
+            const chPage = document.getElementById('ch-page');
+            const btnChOpen = document.getElementById('btn-ch-open');
+            const btnChBack = document.getElementById('btn-ch-back');
+            const btnOpenFbHub = document.getElementById('btn-open-fb-hub');
+            const chConnectedCount = document.getElementById('ch-connected-count');
+
+            // Facebook Contacts Hub DOM Elements
+            const fbHub = document.getElementById('fb-contacts-hub');
+            const btnFbHubBack = document.getElementById('btn-fb-hub-back');
+            const btnFbSearchToggle = document.getElementById('btn-fb-search-toggle');
+            const fbSearchWrap = document.getElementById('fb-search-wrap');
+            const fbSearchInput = document.getElementById('fb-search-input');
+            const btnFbAddContact = document.getElementById('btn-fb-add-contact');
+            const btnFbConnectBanner = document.getElementById('btn-fb-connect-banner');
+            const fbActiveStrip = document.getElementById('fb-active-strip');
+            const fbDemoBadge = document.getElementById('fb-demo-badge');
+            const fbContactsList = document.getElementById('fb-contacts-list');
+
+            // Facebook Messenger Chat View DOM Elements
+            const fbChatView = document.getElementById('fb-chat-view');
+            const btnFbChatBack = document.getElementById('btn-fb-chat-back');
+            const fbChatAvatar = document.getElementById('fb-chat-avatar');
+            const fbChatName = document.getElementById('fb-chat-name');
+            const fbChatWa = document.getElementById('fb-chat-wa');
+            const fbChatSms = document.getElementById('fb-chat-sms');
+            const fbChatMessages = document.getElementById('fb-chat-messages');
+            const fbChatForm = document.getElementById('fb-chat-form');
+            const fbChatInput = document.getElementById('fb-chat-input');
+            const fbChatLikeIcon = document.getElementById('fb-chat-like-icon');
+            const fbChatSendIcon = document.getElementById('fb-chat-send-icon');
+
+            // Permission Modal DOM Elements
+            const fbPermModal = document.getElementById('fb-permission-modal');
+            const btnPermDeny = document.getElementById('btn-perm-deny');
+            const btnPermAllow = document.getElementById('btn-perm-allow');
+            const fbPermStatus = document.getElementById('fb-perm-status');
+            const manualNameInput = document.getElementById('manual-name-input');
+            const manualPhoneInput = document.getElementById('manual-phone-input');
+            const btnManualAddSave = document.getElementById('btn-manual-add-save');
+
+            // Operator symbols map
+            const OP_SYMBOLS = {
+                '+': '+',
+                '-': '−',
+                '*': '×',
+                '/': '÷'
+            };
+
+            // Calculator State
+            let state = {
+                currentInput: '0',
+                previousValue: null,
+                operator: null,
+                waitingForNextOperand: false,
+                justEvaluated: false,
+                error: false
+            };
+
+            // History loaded safely from localStorage
+            let history = [];
+            try {
+                const saved = localStorage.getItem('modern_calc_history');
+                if (saved) history = JSON.parse(saved);
+            } catch (e) {
+                history = [];
+            }
+
+            /**
+             * Format a number nicely for display without losing precision
+             */
+            function formatNumber(value) {
+                if (value === 'Error') return 'Error';
+                const str = String(value);
+                if (str === '' || str === '-') return str;
+
+                // Keep trailing decimal or zeros while user is actively typing
+                const hasDecimal = str.includes('.');
+                const [intPart, decPart] = str.split('.');
+
+                const numInt = Number(intPart);
+                if (!Number.isFinite(numInt)) return 'Error';
+
+                const formattedInt = intPart === '-0'
+                    ? '-0'
+                    : numInt.toLocaleString('en-US', { maximumFractionDigits: 0 });
+
+                return hasDecimal ? `${formattedInt}.${decPart}` : formattedInt;
+            }
+
+            /**
+             * Avoid floating point artifacts like 0.1 + 0.2 = 0.30000000000000004
+             */
+            function cleanResult(num) {
+                if (!Number.isFinite(num)) return 'Error';
+                const rounded = Number(num.toPrecision(12));
+                if (Math.abs(rounded) >= 1e14 || (Math.abs(rounded) > 0 && Math.abs(rounded) < 1e-10)) {
+                    return rounded.toExponential(6).replace(/\.?0+e/, 'e');
+                }
+                return String(rounded);
+            }
+
+            /**
+             * Perform standard binary arithmetic
+             */
+            function compute(a, b, op) {
+                const left = parseFloat(a);
+                const right = parseFloat(b);
+                if (Number.isNaN(left) || Number.isNaN(right)) return 'Error';
+
+                switch (op) {
+                    case '+': return cleanResult(left + right);
+                    case '-': return cleanResult(left - right);
+                    case '*': return cleanResult(left * right);
+                    case '/':
+                        if (right === 0) return 'Error';
+                        return cleanResult(left / right);
+                    default:
+                        return String(right);
+                }
+            }
+
+            /**
+             * Dynamically scale main display font size to prevent clipping on long numbers
+             */
+            function adjustDisplayFontSize(text) {
+                const len = text.length;
+                mainDisplay.classList.remove('text-4xl', 'sm:text-5xl', 'text-3xl', 'sm:text-4xl', 'text-2xl', 'sm:text-3xl');
+                if (len > 14) {
+                    mainDisplay.classList.add('text-2xl', 'sm:text-3xl');
+                } else if (len > 10) {
+                    mainDisplay.classList.add('text-3xl', 'sm:text-4xl');
+                } else {
+                    mainDisplay.classList.add('text-4xl', 'sm:text-5xl');
+                }
+            }
+
+            /**
+             * Update the UI displays based on current state
+             */
+            function updateDisplay() {
+                const formattedCurrent = state.error ? 'Error' : formatNumber(state.currentInput);
+                mainDisplay.textContent = formattedCurrent;
+                adjustDisplayFontSize(formattedCurrent);
+
+                // Expression display
+                if (state.previousValue !== null && state.operator) {
+                    const leftStr = formatNumber(state.previousValue);
+                    const opStr = OP_SYMBOLS[state.operator] || state.operator;
+                    expressionDisplay.textContent = `${leftStr} ${opStr}`;
+
+                    // Show live preview answer when typing second operand
+                    if (!state.waitingForNextOperand && !state.error) {
+                        const liveAns = compute(state.previousValue, state.currentInput, state.operator);
+                        previewDisplay.textContent = liveAns === 'Error' ? '' : `= ${formatNumber(liveAns)}`;
+                    } else {
+                        previewDisplay.textContent = '';
+                    }
+                } else {
+                    previewDisplay.textContent = '';
+                    if (!state.justEvaluated) {
+                        expressionDisplay.textContent = '';
+                    }
+                }
+
+                // Highlight active operator button
+                document.querySelectorAll('.op-btn').forEach(btn => {
+                    const isActive = state.waitingForNextOperand && btn.dataset.operator === state.operator;
+                    btn.classList.toggle('bg-indigo-500', isActive);
+                    btn.classList.toggle('text-white', isActive);
+                    btn.classList.toggle('bg-indigo-500/20', !isActive);
+                    btn.classList.toggle('text-indigo-300', !isActive);
+                });
+            }
+
+            /**
+             * Reset calculator state
+             */
+            function clearAll() {
+                state = {
+                    currentInput: '0',
+                    previousValue: null,
+                    operator: null,
+                    waitingForNextOperand: false,
+                    justEvaluated: false,
+                    error: false
+                };
+                expressionDisplay.textContent = '';
+                updateDisplay();
+            }
+
+            /**
+             * Handle numeric digit input
+             */
+            function inputDigit(digit) {
+                if (state.error || state.justEvaluated) {
+                    state.currentInput = digit;
+                    state.error = false;
+                    state.justEvaluated = false;
+                    if (state.previousValue === null) expressionDisplay.textContent = '';
+                    updateDisplay();
+                    return;
+                }
+
+                if (state.waitingForNextOperand) {
+                    state.currentInput = digit;
+                    state.waitingForNextOperand = false;
+                } else {
+                    if (state.currentInput.replace(/[^0-9]/g, '').length >= 15) return;
+                    state.currentInput = state.currentInput === '0' ? digit : state.currentInput + digit;
+                }
+                updateDisplay();
+            }
+
+            /**
+             * Handle decimal point input
+             */
+            function inputDecimal() {
+                if (state.error || state.justEvaluated) {
+                    state.currentInput = '0.';
+                    state.error = false;
+                    state.justEvaluated = false;
+                    if (state.previousValue === null) expressionDisplay.textContent = '';
+                    updateDisplay();
+                    return;
+                }
+
+                if (state.waitingForNextOperand) {
+                    state.currentInput = '0.';
+                    state.waitingForNextOperand = false;
+                    updateDisplay();
+                    return;
+                }
+
+                if (!state.currentInput.includes('.')) {
+                    state.currentInput += '.';
+                    updateDisplay();
+                }
+            }
+
+            /**
+             * Toggle positive / negative sign
+             */
+            function toggleSign() {
+                if (state.error) return;
+                if (state.currentInput === '0' || state.currentInput === '0.') return;
+                state.currentInput = state.currentInput.startsWith('-')
+                    ? state.currentInput.slice(1)
+                    : '-' + state.currentInput;
+                updateDisplay();
+            }
+
+            /**
+             * Apply percentage operation
+             */
+            function applyPercent() {
+                if (state.error) return;
+                const val = parseFloat(state.currentInput);
+                if (Number.isNaN(val)) return;
+
+                if (state.previousValue !== null && (state.operator === '+' || state.operator === '-')) {
+                    // Contextual percentage (e.g., 200 + 10% -> 20)
+                    state.currentInput = cleanResult((parseFloat(state.previousValue) * val) / 100);
+                } else {
+                    state.currentInput = cleanResult(val / 100);
+                }
+                updateDisplay();
+            }
+
+            /**
+             * Delete the last typed character
+             */
+            function backspace() {
+                if (state.error || state.justEvaluated) {
+                    clearAll();
+                    return;
+                }
+                if (state.waitingForNextOperand) return;
+
+                if (state.currentInput.length <= 1 || (state.currentInput.length === 2 && state.currentInput.startsWith('-'))) {
+                    state.currentInput = '0';
+                } else {
+                    state.currentInput = state.currentInput.slice(0, -1);
+                }
+                updateDisplay();
+            }
+
+            /**
+             * Handle arithmetic operator selection
+             */
+            function handleOperator(nextOp) {
+                if (state.error) return;
+
+                const inputValue = state.currentInput;
+
+                if (state.previousValue === null) {
+                    state.previousValue = inputValue;
+                } else if (state.operator && !state.waitingForNextOperand) {
+                    const result = compute(state.previousValue, inputValue, state.operator);
+                    if (result === 'Error') {
+                        state.error = true;
+                        state.currentInput = 'Error';
+                        state.previousValue = null;
+                        state.operator = null;
+                        updateDisplay();
+                        return;
+                    }
+                    addHistory(`${formatNumber(state.previousValue)} ${OP_SYMBOLS[state.operator]} ${formatNumber(inputValue)}`, result);
+                    state.previousValue = result;
+                    state.currentInput = result;
+                }
+
+                state.operator = nextOp;
+                state.waitingForNextOperand = true;
+                state.justEvaluated = false;
+                updateDisplay();
+            }
+
+            /**
+             * Evaluate the current expression (=)
+             */
+            function evaluate() {
+                if (state.error || state.operator === null || state.previousValue === null) return;
+
+                const left = state.previousValue;
+                const right = state.currentInput;
+                const op = state.operator;
+                const exprText = `${formatNumber(left)} ${OP_SYMBOLS[op]} ${formatNumber(right)}`;
+                const result = compute(left, right, op);
+
+                if (result === 'Error') {
+                    state.error = true;
+                    state.currentInput = 'Error';
+                    expressionDisplay.textContent = `${exprText} =`;
+                } else {
+                    state.currentInput = result;
+                    expressionDisplay.textContent = `${exprText} =`;
+                    addHistory(exprText, result);
+                }
+
+                state.previousValue = null;
+                state.operator = null;
+                state.waitingForNextOperand = false;
+                state.justEvaluated = true;
+                updateDisplay();
+            }
+
+            /**
+             * Add an entry to calculation history & persist to localStorage
+             */
+            function addHistory(expression, result) {
+                history.unshift({
+                    expression,
+                    result,
+                    timestamp: Date.now()
+                });
+                if (history.length > 30) history.pop();
+                try {
+                    localStorage.setItem('modern_calc_history', JSON.stringify(history));
+                } catch (e) {
+                    // Ignore storage quota errors
+                }
+                renderHistory();
+            }
+
+            /**
+             * Render history drawer list
+             */
+            function renderHistory() {
+                historyList.innerHTML = '';
+
+                if (history.length === 0) {
+                    historyList.innerHTML = `
+                        <div class="h-full flex flex-col items-center justify-center text-center py-12 text-zinc-500">
+                            <svg class="w-8 h-8 mb-2 opacity-40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <circle cx="12" cy="12" r="9"/>
+                                <path d="M12 7v5l3 2"/>
+                            </svg>
+                            <p class="text-xs">No calculations yet</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                history.forEach(item => {
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'w-full text-right p-3 rounded-xl bg-surface-850/70 hover:bg-surface-800 border border-white/[0.04] transition-colors cursor-pointer';
+                    row.innerHTML = `
+                        <div class="font-mono text-xs text-zinc-400 truncate">${item.expression} =</div>
+                        <div class="font-mono text-lg font-semibold text-white mt-0.5">${formatNumber(item.result)}</div>
+                    `;
+                    row.addEventListener('click', () => {
+                        state.currentInput = String(item.result);
+                        state.error = false;
+                        state.justEvaluated = true;
+                        state.waitingForNextOperand = false;
+                        expressionDisplay.textContent = `${item.expression} =`;
+                        updateDisplay();
+                        toggleHistory(false);
+                    });
+                    historyList.appendChild(row);
+                });
+            }
+
+            /**
+             * Toggle History Drawer visibility
+             */
+            function toggleHistory(forceOpen) {
+                const isOpen = !historyDrawer.classList.contains('translate-y-full');
+                const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !isOpen;
+
+                historyDrawer.classList.toggle('translate-y-full', !shouldOpen);
+                historyDrawer.classList.toggle('opacity-0', !shouldOpen);
+                historyDrawer.classList.toggle('pointer-events-none', !shouldOpen);
+                historyDrawer.setAttribute('aria-hidden', String(!shouldOpen));
+            }
+
+            /**
+             * Toggle 'ch' Contacts Page visibility
+             */
+            function toggleChPage(forceOpen) {
+                const isOpen = !chPage.classList.contains('translate-x-full');
+                const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !isOpen;
+
+                if (shouldOpen) {
+                    toggleHistory(false);
+                    updateChCountLabel();
+                } else {
+                    toggleFbHub(false);
+                    toggleFbChat(false);
+                    togglePermModal(false);
+                }
+
+                chPage.classList.toggle('translate-x-full', !shouldOpen);
+                chPage.classList.toggle('opacity-0', !shouldOpen);
+                chPage.classList.toggle('pointer-events-none', !shouldOpen);
+                chPage.setAttribute('aria-hidden', String(!shouldOpen));
+            }
+
+            // Facebook-Style Contacts Storage & Helpers
+            const AVATAR_COLORS = [
+                'bg-[#1877F2]', 'bg-emerald-600', 'bg-violet-600',
+                'bg-rose-600', 'bg-amber-600', 'bg-cyan-600'
+            ];
+
+            const DEMO_CONTACTS = [
+                { id: 'demo_1', name: 'Amaka Okafor', phone: '+2348012345678', color: 'bg-[#1877F2]' },
+                { id: 'demo_2', name: 'Tunde Bello', phone: '+2348098765432', color: 'bg-emerald-600' },
+                { id: 'demo_3', name: 'Zainab Musa', phone: '+2348055512345', color: 'bg-violet-600' }
+            ];
+
+            let savedContacts = [];
+            let savedChats = {};
+            let activeContact = null;
+
+            try {
+                const rawContacts = localStorage.getItem('fb_calc_contacts');
+                if (rawContacts) savedContacts = JSON.parse(rawContacts);
+                const rawChats = localStorage.getItem('fb_calc_chats');
+                if (rawChats) savedChats = JSON.parse(rawChats);
+            } catch (e) {
+                savedContacts = [];
+                savedChats = {};
+            }
+
+            function persistContacts() {
+                try {
+                    localStorage.setItem('fb_calc_contacts', JSON.stringify(savedContacts));
+                } catch (e) {}
+            }
+
+            function persistChats() {
+                try {
+                    localStorage.setItem('fb_calc_chats', JSON.stringify(savedChats));
+                } catch (e) {}
+            }
+
+            function getInitials(name) {
+                return (name || '?')
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map(w => w[0].toUpperCase())
+                    .join('') || '?';
+            }
+
+            function getColorForName(name) {
+                let sum = 0;
+                for (let i = 0; i < (name || '').length; i++) sum += name.charCodeAt(i);
+                return AVATAR_COLORS[sum % AVATAR_COLORS.length];
+            }
+
+            function getDisplayContacts() {
+                return savedContacts.length > 0 ? savedContacts : DEMO_CONTACTS;
+            }
+
+            function updateChCountLabel() {
+                if (savedContacts.length > 0) {
+                    chConnectedCount.textContent = `${savedContacts.length} connected contact${savedContacts.length === 1 ? '' : 's'}`;
+                } else {
+                    chConnectedCount.textContent = 'Tap Contact to open Messenger Hub';
+                }
+            }
+
+            function formatMsgTime(ts) {
+                if (!ts) return '';
+                try {
+                    return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                } catch (e) {
+                    return '';
+                }
+            }
+
+            function sanitizePhoneNumber(raw) {
+                if (!raw) return '';
+                return String(raw).replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+            }
+
+            function toggleFbHub(forceOpen) {
+                const isOpen = !fbHub.classList.contains('translate-x-full');
+                const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !isOpen;
+                if (shouldOpen) renderFbHub();
+                fbHub.classList.toggle('translate-x-full', !shouldOpen);
+                fbHub.classList.toggle('opacity-0', !shouldOpen);
+                fbHub.classList.toggle('pointer-events-none', !shouldOpen);
+                fbHub.setAttribute('aria-hidden', String(!shouldOpen));
+            }
+
+            function toggleFbChat(forceOpen) {
+                const isOpen = !fbChatView.classList.contains('translate-x-full');
+                const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !isOpen;
+                fbChatView.classList.toggle('translate-x-full', !shouldOpen);
+                fbChatView.classList.toggle('opacity-0', !shouldOpen);
+                fbChatView.classList.toggle('pointer-events-none', !shouldOpen);
+                fbChatView.setAttribute('aria-hidden', String(!shouldOpen));
+                if (shouldOpen) {
+                    setTimeout(() => {
+                        fbChatMessages.scrollTop = fbChatMessages.scrollHeight;
+                    }, 180);
+                }
+            }
+
+            function togglePermModal(forceOpen) {
+                const shouldOpen = typeof forceOpen === 'boolean'
+                    ? forceOpen
+                    : fbPermModal.classList.contains('hidden');
+                fbPermModal.classList.toggle('hidden', !shouldOpen);
+                fbPermModal.setAttribute('aria-hidden', String(!shouldOpen));
+                if (!shouldOpen) fbPermStatus.classList.add('hidden');
+            }
+
+            function showPermStatus(msg, type = 'info') {
+                fbPermStatus.textContent = msg;
+                fbPermStatus.className = 'text-[11px] rounded-lg px-2.5 py-2 border';
+                if (type === 'error') {
+                    fbPermStatus.classList.add('bg-rose-500/10', 'text-rose-300', 'border-rose-400/25');
+                } else if (type === 'success') {
+                    fbPermStatus.classList.add('bg-emerald-500/10', 'text-emerald-300', 'border-emerald-400/25');
+                } else {
+                    fbPermStatus.classList.add('bg-[#1877F2]/10', 'text-[#66AAFF]', 'border-[#1877F2]/25');
+                }
+                fbPermStatus.classList.remove('hidden');
+            }
+
+            function renderFbHub() {
+                const query = fbSearchInput.value.trim().toLowerCase();
+                const source = getDisplayContacts();
+                const isDemo = savedContacts.length === 0;
+                fbDemoBadge.classList.toggle('hidden', !isDemo);
+
+                const filtered = query
+                    ? source.filter(c =>
+                        c.name.toLowerCase().includes(query) ||
+                        (c.phone || '').toLowerCase().includes(query)
+                    )
+                    : source;
+
+                // Active Now Horizontal Strip
+                fbActiveStrip.innerHTML = '';
+                filtered.forEach(contact => {
+                    const firstName = (contact.name || 'User').split(' ')[0];
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'flex flex-col items-center gap-1 shrink-0 w-14 cursor-pointer';
+                    item.innerHTML = `
+                        <div class="relative">
+                            <div class="w-12 h-12 rounded-full ${contact.color || getColorForName(contact.name)} flex items-center justify-center text-sm font-bold text-white ring-2 ring-[#1877F2]/40">
+                                ${getInitials(contact.name)}
+                            </div>
+                            <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[#0b0e14]"></span>
+                        </div>
+                        <span class="text-[11px] text-zinc-300 truncate w-full text-center">${firstName}</span>
+                    `;
+                    item.addEventListener('click', () => openFbChat(contact));
+                    fbActiveStrip.appendChild(item);
+                });
+
+                // Vertical Messenger Chat List
+                fbContactsList.innerHTML = '';
+                if (filtered.length === 0) {
+                    fbContactsList.innerHTML = `
+                        <p class="text-center text-xs text-zinc-500 py-8">No contacts match "${query}"</p>
+                    `;
+                    return;
+                }
+
+                filtered.forEach((contact, idx) => {
+                    const thread = savedChats[contact.id] || [];
+                    const lastMsg = thread.length > 0 ? thread[thread.length - 1] : null;
+                    const preview = lastMsg
+                        ? (lastMsg.sender === 'me' ? `You: ${lastMsg.text}` : lastMsg.text)
+                        : (contact.phone || 'Tap to start chatting');
+                    const timeStr = lastMsg ? formatMsgTime(lastMsg.ts) : 'Active';
+                    const showUnread = !lastMsg && idx === 0 && isDemo;
+
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'w-full flex items-center gap-3 px-2.5 py-2.5 rounded-2xl hover:bg-white/[0.06] transition-colors text-left cursor-pointer';
+                    row.innerHTML = `
+                        <div class="relative shrink-0">
+                            <div class="w-12 h-12 rounded-full ${contact.color || getColorForName(contact.name)} flex items-center justify-center text-sm font-bold text-white">
+                                ${getInitials(contact.name)}
+                            </div>
+                            <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[#0b0e14]"></span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-sm font-semibold text-white truncate">${contact.name}</p>
+                                <span class="text-[10px] text-zinc-400 shrink-0">${timeStr}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 mt-0.5">
+                                <p class="text-xs text-zinc-400 truncate">${preview}</p>
+                                ${showUnread ? '<span class="w-2.5 h-2.5 rounded-full bg-[#1877F2] shrink-0"></span>' : ''}
+                            </div>
+                        </div>
+                    `;
+                    row.addEventListener('click', () => openFbChat(contact));
+                    fbContactsList.appendChild(row);
+                });
+            }
+
+            function openFbChat(contact) {
+                activeContact = contact;
+                fbChatName.textContent = contact.name;
+                fbChatAvatar.textContent = getInitials(contact.name);
+                fbChatAvatar.className = `w-9 h-9 rounded-full ${contact.color || getColorForName(contact.name)} flex items-center justify-center text-xs font-bold text-white`;
+
+                const cleanPhone = sanitizePhoneNumber(contact.phone || '');
+                const waDigits = cleanPhone.replace(/^\+/, '');
+                fbChatWa.href = waDigits ? `https://wa.me/${waDigits}` : '#';
+                fbChatSms.href = cleanPhone ? `sms:${cleanPhone}` : '#';
+
+                fbChatInput.value = '';
+                updateComposerIcon();
+                renderFbChatMessages();
+                toggleFbChat(true);
+            }
+
+            function renderFbChatMessages() {
+                if (!activeContact) return;
+                const thread = savedChats[activeContact.id] || [];
+                fbChatMessages.innerHTML = '';
+
+                if (thread.length === 0) {
+                    fbChatMessages.innerHTML = `
+                        <div class="h-full flex flex-col items-center justify-center text-center py-8 px-4 text-zinc-500">
+                            <div class="w-12 h-12 rounded-full ${activeContact.color || getColorForName(activeContact.name)} flex items-center justify-center text-base font-bold text-white mb-2">
+                                ${getInitials(activeContact.name)}
+                            </div>
+                            <p class="text-sm font-semibold text-white">${activeContact.name}</p>
+                            <p class="text-[11px] text-zinc-400 mt-1">You're connected! Say hi or tap 👍 below.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                thread.forEach(msg => {
+                    const isMe = msg.sender === 'me';
+                    const wrap = document.createElement('div');
+                    wrap.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+
+                    const isLike = msg.text === '👍';
+                    const bubble = document.createElement('div');
+                    bubble.className = isLike
+                        ? 'text-3xl leading-none py-0.5'
+                        : isMe
+                            ? 'max-w-[80%] px-3.5 py-2 rounded-2xl rounded-br-sm bg-[#1877F2] text-white text-xs sm:text-sm break-words'
+                            : 'max-w-[80%] px-3.5 py-2 rounded-2xl rounded-bl-sm bg-[#242936] text-zinc-100 text-xs sm:text-sm break-words';
+                    bubble.textContent = msg.text;
+
+                    const time = document.createElement('span');
+                    time.className = 'text-[9px] text-zinc-500 mt-0.5 px-1';
+                    time.textContent = formatMsgTime(msg.ts);
+
+                    wrap.appendChild(bubble);
+                    wrap.appendChild(time);
+                    fbChatMessages.appendChild(wrap);
+                });
+
+                fbChatMessages.scrollTop = fbChatMessages.scrollHeight;
+            }
+
+            function sendFbMessage(text) {
+                if (!activeContact || !text) return;
+                if (!savedChats[activeContact.id]) savedChats[activeContact.id] = [];
+
+                const contactId = activeContact.id;
+                savedChats[contactId].push({ sender: 'me', text, ts: Date.now() });
+                persistChats();
+                renderFbChatMessages();
+                renderFbHub();
+
+                // Simulate a brief friendly reply locally
+                setTimeout(() => {
+                    if (!savedChats[contactId]) return;
+                    const replyText = text === '👍'
+                        ? '👍 Thanks!'
+                        : `Got your message! Talk soon.`;
+                    savedChats[contactId].push({ sender: 'them', text: replyText, ts: Date.now() });
+                    persistChats();
+                    if (activeContact && activeContact.id === contactId) {
+                        renderFbChatMessages();
+                    }
+                    renderFbHub();
+                }, 850);
+            }
+
+            function updateComposerIcon() {
+                const hasText = fbChatInput.value.trim().length > 0;
+                fbChatLikeIcon.classList.toggle('hidden', hasText);
+                fbChatSendIcon.classList.toggle('hidden', !hasText);
+            }
+
+            async function pickNativeContacts() {
+                if (!('contacts' in navigator) || typeof navigator.contacts.select !== 'function') {
+                    showPermStatus(
+                        'Your browser does not support native contact picking. Please add a contact manually below.',
+                        'error'
+                    );
+                    return;
+                }
+
+                try {
+                    const results = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+                    if (!results || results.length === 0) {
+                        showPermStatus('No contacts selected.', 'info');
+                        return;
+                    }
+
+                    let added = 0;
+                    results.forEach(c => {
+                        const name = (c.name && c.name[0]) ? c.name[0].trim() : 'Unnamed';
+                        const phone = (c.tel && c.tel[0]) ? c.tel[0].trim() : '';
+                        if (!phone) return;
+                        const exists = savedContacts.some(sc => sanitizePhoneNumber(sc.phone) === sanitizePhoneNumber(phone));
+                        if (!exists) {
+                            savedContacts.push({
+                                id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                                name,
+                                phone,
+                                color: getColorForName(name)
+                            });
+                            added++;
+                        }
+                    });
+
+                    persistContacts();
+                    updateChCountLabel();
+                    renderFbHub();
+                    showPermStatus(`Connected ${added} new contact${added === 1 ? '' : 's'}!`, 'success');
+                    setTimeout(() => togglePermModal(false), 700);
+                } catch (err) {
+                    showPermStatus('Permission denied or canceled. You can add manually below.', 'error');
+                }
+            }
+
+            function saveManualContact() {
+                const name = manualNameInput.value.trim();
+                const phone = manualPhoneInput.value.trim();
+                const clean = sanitizePhoneNumber(phone);
+                if (!name || clean.replace(/\+/g, '').length < 5) {
+                    showPermStatus('Please enter a valid name and phone number.', 'error');
+                    return;
+                }
+
+                savedContacts.unshift({
+                    id: 'm_' + Date.now(),
+                    name,
+                    phone,
+                    color: getColorForName(name)
+                });
+                persistContacts();
+                updateChCountLabel();
+                renderFbHub();
+                manualNameInput.value = '';
+                manualPhoneInput.value = '';
+                togglePermModal(false);
+            }
+
+            /**
+             * Briefly animate a button when triggered by keyboard
+             */
+            function flashButton(selector) {
+                const el = document.querySelector(selector);
+                if (!el) return;
+                el.classList.add('is-pressed');
+                setTimeout(() => el.classList.remove('is-pressed'), 100);
+            }
+
+            // 'ch' Contacts Page & Facebook Hub controls
+            btnChOpen.addEventListener('click', () => toggleChPage(true));
+            btnChBack.addEventListener('click', () => toggleChPage(false));
+            btnOpenFbHub.addEventListener('click', () => toggleFbHub(true));
+            btnFbHubBack.addEventListener('click', () => toggleFbHub(false));
+            btnFbSearchToggle.addEventListener('click', () => {
+                fbSearchWrap.classList.toggle('hidden');
+                if (!fbSearchWrap.classList.contains('hidden')) fbSearchInput.focus();
+            });
+            fbSearchInput.addEventListener('input', renderFbHub);
+            btnFbAddContact.addEventListener('click', () => togglePermModal(true));
+            btnFbConnectBanner.addEventListener('click', () => togglePermModal(true));
+            btnFbChatBack.addEventListener('click', () => toggleFbChat(false));
+
+            fbChatInput.addEventListener('input', updateComposerIcon);
+            fbChatForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const text = fbChatInput.value.trim();
+                fbChatInput.value = '';
+                updateComposerIcon();
+                sendFbMessage(text || '👍');
+            });
+
+            btnPermDeny.addEventListener('click', () => togglePermModal(false));
+            btnPermAllow.addEventListener('click', pickNativeContacts);
+            btnManualAddSave.addEventListener('click', saveManualContact);
+
+            // Full Keyboard Support (paused while inside ch page, hub, chat, or modal)
+            window.addEventListener('keydown', (e) => {
+                const inChOverlay =
+                    !chPage.classList.contains('translate-x-full') ||
+                    !fbHub.classList.contains('translate-x-full') ||
+                    !fbChatView.classList.contains('translate-x-full') ||
+                    !fbPermModal.classList.contains('hidden');
+
+                if (inChOverlay) {
+                    if (e.key === 'Escape') {
+                        if (!fbPermModal.classList.contains('hidden')) togglePermModal(false);
+                        else if (!fbChatView.classList.contains('translate-x-full')) toggleFbChat(false);
+                        else if (!fbHub.classList.contains('translate-x-full')) toggleFbHub(false);
+                        else toggleChPage(false);
+                    }
+                    return;
+                }
+
+                if (e.key === 'Escape') {
+                    if (!historyDrawer.classList.contains('translate-y-full')) {
+                        toggleHistory(false);
+                    } else {
+                        clearAll();
+                        flashButton('[data-action="clear"]');
+                    }
+                    return;
+                }
+
+                if (/^[0-9]$/.test(e.key)) {
+                    inputDigit(e.key);
+                    flashButton(`[data-digit="${e.key}"]`);
+                } else if (['+', '-', '*', '/'].includes(e.key)) {
+                    e.preventDefault();
+                    handleOperator(e.key);
+                    flashButton(`[data-operator="${e.key}"]`);
+                } else if (e.key === '.' || e.key === ',') {
+                    inputDecimal();
+                    flashButton('[data-action="decimal"]');
+                } else if (e.key === 'Enter' || e.key === '=') {
+                    e.preventDefault();
+                    evaluate();
+                    flashButton('[data-action="equals"]');
+                } else if (e.key === 'Backspace') {
+                    backspace();
+                    flashButton('[data-action="backspace"]');
+                } else if (e.key === '%') {
+                    applyPercent();
+                    flashButton('[data-action="percent"]');
+                }
+            });
+
+            // Initialize UI
+            renderHistory();
+            updateDisplay();
+        })();
+    </script>
+
+    <!-- Real-Time Public Chat Room powered by Firebase Firestore -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // DOM Elements for Chat
+        const chatDrawer = document.getElementById('chat-drawer');
+        const btnChatToggle = document.getElementById('btn-chat-toggle');
+        const btnCloseChat = document.getElementById('btn-close-chat');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const chatStatus = document.getElementById('chat-status');
+        const btnEditUsername = document.getElementById('btn-edit-username');
+        const currentUsernameLabel = document.getElementById('current-username-label');
+        const usernameForm = document.getElementById('username-form');
+        const usernameInput = document.getElementById('username-input');
+
+        // Safely exit if the legacy chat drawer elements are not present in the DOM
+        if (chatDrawer && btnChatToggle && currentUsernameLabel && usernameInput) {
+            let username = `Guest-${Math.floor(100 + Math.random() * 900)}`;
+            let currentUser = null;
+            let db = null;
+            let unsubscribeMessages = null;
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+            function updateUsernameUI() {
+                currentUsernameLabel.textContent = username;
+                usernameInput.value = username;
+            }
+            updateUsernameUI();
+
+            function toggleChat(forceOpen) {
+                const isOpen = !chatDrawer.classList.contains('translate-y-full');
+                const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !isOpen;
+                chatDrawer.classList.toggle('translate-y-full', !shouldOpen);
+                chatDrawer.classList.toggle('opacity-0', !shouldOpen);
+                chatDrawer.classList.toggle('pointer-events-none', !shouldOpen);
+                chatDrawer.setAttribute('aria-hidden', String(!shouldOpen));
+
+                if (shouldOpen) {
+                    setTimeout(() => {
+                        chatMessages.scrollTop = chatMessages.scrollHeight;
+                        chatInput.focus();
+                    }, 200);
+                }
+            }
+
+            btnChatToggle.addEventListener('click', () => toggleChat(true));
+            if (btnCloseChat) btnCloseChat.addEventListener('click', () => toggleChat(false));
+
+            if (btnEditUsername && usernameForm) {
+                btnEditUsername.addEventListener('click', () => {
+                    usernameForm.classList.toggle('hidden');
+                    if (!usernameForm.classList.contains('hidden')) {
+                        usernameInput.focus();
+                        usernameInput.select();
+                    }
+                });
+
+                usernameForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const cleaned = usernameInput.value.trim();
+                    if (cleaned) {
+                        username = cleaned.slice(0, 24);
+                        updateUsernameUI();
+                    }
+                    usernameForm.classList.add('hidden');
+                });
+            }
+
+            function formatTime(timestamp) {
+                if (!timestamp) return '';
+                try {
+                    const date = new Date(timestamp);
+                    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                } catch {
+                    return '';
+                }
+            }
+
+            function renderMessages(items) {
+                if (!chatMessages) return;
+                chatMessages.innerHTML = '';
+                if (items.length === 0) {
+                    chatMessages.innerHTML = `
+                        <div class="h-full flex flex-col items-center justify-center text-center py-8 text-zinc-500">
+                            <p class="text-xs">No messages yet. Say hi to everyone!</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                items.forEach((msg) => {
+                    const isMine = currentUser && msg.uid === currentUser.uid;
+                    const wrapper = document.createElement('div');
+                    wrapper.className = `flex flex-col ${isMine ? 'items-end' : 'items-start'}`;
+
+                    const meta = document.createElement('div');
+                    meta.className = 'flex items-center gap-1.5 text-[10px] text-zinc-500 mb-0.5 px-1';
+                    meta.textContent = `${msg.sender || 'Guest'} · ${formatTime(msg.createdAt)}`;
+
+                    const bubble = document.createElement('div');
+                    bubble.className = isMine
+                        ? 'max-w-[82%] px-3 py-2 rounded-2xl rounded-br-sm bg-indigo-500 text-white text-xs sm:text-sm break-words shadow-sm'
+                        : 'max-w-[82%] px-3 py-2 rounded-2xl rounded-bl-sm bg-surface-800 text-zinc-100 border border-white/[0.06] text-xs sm:text-sm break-words';
+                    bubble.textContent = msg.text || '';
+
+                    wrapper.appendChild(meta);
+                    wrapper.appendChild(bubble);
+                    chatMessages.appendChild(wrapper);
+                });
+
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            async function initChat() {
+                try {
+                    if (typeof __firebase_config === 'undefined') {
+                        if (chatStatus) chatStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span class="text-amber-400">Offline mode</span>`;
+                        renderMessages([]);
+                        return;
+                    }
+
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        currentUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        currentUser = cred.user;
+                    }
+
+                    if (chatStatus) chatStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Live · Public room</span>`;
+
+                    if (!currentUser) return;
+                    const messagesRef = collection(db, 'artifacts', appId, 'public', 'data', 'chat_messages');
+                    unsubscribeMessages = onSnapshot(
+                        messagesRef,
+                        (snapshot) => {
+                            const list = [];
+                            snapshot.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
+                            list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                            renderMessages(list);
+                        },
+                        (error) => {
+                            console.error('Chat listener error:', error);
+                            if (chatStatus) chatStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span class="text-rose-400">Connection error</span>`;
+                        }
+                    );
+                } catch (err) {
+                    console.error('Failed to initialize chat:', err);
+                    if (chatStatus) chatStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span class="text-rose-400">Unavailable</span>`;
+                }
+            }
+
+            if (chatForm) {
+                chatForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const text = chatInput.value.trim();
+                    if (!text || !db || !currentUser) return;
+
+                    chatInput.value = '';
+                    try {
+                        const messagesRef = collection(db, 'artifacts', appId, 'public', 'data', 'chat_messages');
+                        await addDoc(messagesRef, {
+                            text,
+                            sender: username,
+                            uid: currentUser.uid,
+                            createdAt: Date.now()
+                        });
+                    } catch (err) {
+                        console.error('Failed to send message:', err);
+                    }
+                });
+            }
+
+            initChat();
+        }
+    </script>
+</body>
+</html>
